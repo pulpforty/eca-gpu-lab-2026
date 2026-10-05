@@ -1,4 +1,4 @@
-# ECA - GPU Lab 2026
+# Embedded Computer Architecture - GPU Lab (2026)
 
 
 
