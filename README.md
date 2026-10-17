@@ -4,7 +4,7 @@ GPU is one of the most popular platforms which are designed for speeding up appl
 
 ## Setup requirements
 
-We will use the university HPC cluster for the GPU assignment. You can login using your account number (e.g. 20177347) and corresponding password (Password is the one you use for your TU/e Email and TU/e VPN should be enabled). You would need to SSH into the server - "hpc.tue.nl". Windows users can use [MobaXterm](https://mobaxterm.mobatek.net/) for this, and create a session as shown :
+We will use the university HPC cluster for the GPU assignment. You can login using your account number (e.g. 20177018) and corresponding password (Password is the one you use for your TU/e Email and TU/e VPN should be enabled). You would need to SSH into the server - "hpc.tue.nl". Windows users can use [MobaXterm](https://mobaxterm.mobatek.net/) for this, and create a session as shown :
 
 <div align=center>
 <img src="./docs/SSH.jpg" width="500">
@@ -39,6 +39,12 @@ With that, you have the HPC and GPU access successfully. Now, you can run an ini
 cd eca-gpu-lab-2026/test_your_setup
 ```
 
+Then, launch an interactive GPU job in this way :
+```
+srun --partition=tue.gpu.q --gpus=1 --mem-per-gpu=4G --time=01:00:00 --pty bash
+```
+This is an easier way to test out your CUDA kernels because outputs are instantly visible and once launched, you can keep iteratively testing your codes quickly without having to worry about your jobs getting stuck in pending state. 
+
 Load the required modules :
 
 ```
@@ -52,7 +58,9 @@ nvcc -arch=sm_80 hello.cu -o ./hello
 ./hello
 ```
 
-This program launches 16 blocks of 64 threads each, and the first thread of each block prints its block number. So, you will see 16 numbers as the output. However, if you keep re-executing the program multiple times (run "./hello"), you will see that the order of block numbers will change. This is a proof-of-concept of parallelism : Since all threads across all blocks are launched at the same time, the order in which their print message comes on the screen is not deterministic and keeps changing.
+This program launches 16 blocks of 64 threads each, and the first thread of each block prints its block number. So, you will see 16 numbers as the output. 
+
+However, if you keep re-executing the program multiple times (run "./hello"), you will see that the order of block numbers will change. This is a proof-of-concept of parallelism : Since all threads across all blocks are launched at the same time, the order in which their print message comes on the screen is not deterministic and keeps changing.
 
 
 
