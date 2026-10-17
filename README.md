@@ -25,4 +25,36 @@ PARTITION     AVAIL  TIMELIMIT  NODES  STATE NODELIST
 tue.gpu1.q       up 5-00:00:00      1   mix- tue-gpua001
 ```
 
+Then proceed to clone this Lab repository on your HPC account :
+
+```
+git clone https://gitlab.tue.nl/y.m.mehta/eca-gpu-lab-2026.git
+```
+
+## Run initial test
+
+With that, you have the HPC and GPU access successfully. Now, you can run an initial test to see whether you are able to compile a CUDA module, execute and see results :
+
+```
+cd eca-gpu-lab-2026/test_your_setup
+```
+
+Load the required modules :
+
+```
+source source_modules.sh
+```
+
+Then we will compile and execute a trivial CUDA kernel :
+
+```
+nvcc -arch=sm_80 hello.cu -o ./hello
+./hello
+```
+
+This program launches 16 blocks of 64 threads each, and the first thread of each block prints its block number. So, you will see 16 numbers as the output. However, if you keep re-executing the program multiple times (run "./hello"), you will see that the order of block numbers will change. This is a proof-of-concept of parallelism : Since all threads across all blocks are launched at the same time, the order in which their print message comes on the screen is not deterministic and keeps changing.
+
+
+
+
 
