@@ -64,11 +64,11 @@ However, if you keep re-executing the program multiple times (run "./hello"), yo
 
 ## Study Matrix Multiplication cookbook
 
-Before you start the programming tasks, you are strongly recommended to read our [matrix multiplication cookbook](https://ecatue.gitlab.io/gpu2018/pages/Cookbook/matrix_multiplication_cuda.html) and understand the introduced optimization techniques. The contents in [matrix multiplication cookbook](https://ecatue.gitlab.io/gpu2018/pages/Cookbook/matrix_multiplication_cuda.html) will **possibly be treated in the final exam**. Note, you only need to read the material and do not clone the old codes. We provide new codes this year (in MatrixMultiplication folder), feel free to modify the codes and test different matrix sizes.
+Before you start the programming tasks, you are strongly recommended to read our [matrix multiplication cookbook](https://ecatue.gitlab.io/gpu2018/pages/Cookbook/matrix_multiplication_cuda.html) and understand the introduced optimization techniques. The contents in the matrix multiplication cookbook will **possibly be treated in the final exam**. Note, you only need to read and understand the material but feel free to modify the codes and test out the techniques on different matrix sizes.
 
 
 
-# Example - convlution1D
+# Example - 1D Convolution
 
 <div align=center>
 <img src="./docs/ECA2021-conv1d.png" width="500">
@@ -85,7 +85,7 @@ r6  = i4 * m0 + i5 * m1 + i6 * m2 + i7*m3 + i8* m4
 </div>
 
 
-Just like what we have discussed in 1D stencil example in the tutorial, the values outside input range (e.g. red boxes in Figure 1) will be set as 0. So, r0 is calculated by :
+The values outside input range (e.g. red boxes in Figure 1) will be set as 0. So, r0 is calculated by :
 
 
 <div align=center>
