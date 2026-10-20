@@ -68,7 +68,7 @@ Before you start the programming tasks, you are strongly recommended to read our
 
 
 
-# Example - 1D Convolution
+## Example - 1D Convolution
 
 <div align=center>
 <img src="./docs/ECA2021-conv1d.png" width="500">
@@ -85,14 +85,14 @@ r6  = i4 * m0 + i5 * m1 + i6 * m2 + i7*m3 + i8* m4
 </div>
 
 
-The values outside input range (e.g. red boxes in Figure 1) will be set as 0. So, r0 is calculated by :
+The values outside input range (e.g. red boxes in Figure 1) will be set to 0. So, r0 is calculated as :
 
 
 <div align=center>
 r0  = 0 * m0 + 0 * m1 + i0 * m2 + i1*m3 + i2* m4
 </div>
 
-The following code listing is the C implementation of 1D convolution algorithm. It consists of two for loops, where the outer one indicates the output index and the inner loop is the computation part. The **if** statement in the inner loop is the boundary checker. If the input index (**In_start_point**) oversteps the input range, then no multiplication will be taken because we set the values outside range as 0.
+The following code is the C implementation (CPU) of the 1D convolution algorithm. It consists of 2 for loops, where the outer one indicates the output index and the inner loop is the computation part. The **if** statement in the inner loop is the boundary checker. If the input index (**In_start_point**) oversteps the input range, then no multiplication will be performed because we set the values outside the range as 0.
 
 ```c++
 void convolution_1D_host(float *in, float *m, float *out, int Mask_Width, int Width) {
@@ -109,18 +109,7 @@ void convolution_1D_host(float *in, float *m, float *out, int Mask_Width, int Wi
 } 
 ```
 
-## The 1D convolution: Naive CUDA implementation
-
-1D convolution has many similarities with 1D stencil we introduced in the tutorial. In 1D stencil, r6 is calculated by : 
-
-<div align=center>
-r6  =  i0 + i1 +  i2 + i3 +  i4 
-</div>
-
-
-The only difference is that in 1D stencil, filter/mask values are **1**, so there is no need to store this constant value in an array. [1Dstencil.cu](./docs/1Dstencil.cu) provides the CUDA implementations. 
-
-With 1D stencil implementation as a reference, we can quickly implement our Naive 1D convolution CUDA kernel. 
+The CUDA implementation of 1D Convolution is given below : 
 
 ```c++
 //float *in:  global memory pointer to input data array
@@ -139,25 +128,31 @@ __global__ void convolution_1D_basic_kernel(float *in, float *m, float *out, int
 } 
 ```
 
-The above codes can be found in
+The complete codes can be found in
 
 ```
 ./Conv/conv1d.cu
 ```
 
-You can first run the provided [conv1d.cu](./Conv/conv1d.cu) through
+You can go through and run the codes using :
 
 ```
-sbatch run_conv1d.run 
+srun --partition=tue.gpu.q --gpus=1 --mem-per-gpu=4G --time=01:00:00 --pty bash
+nvcc -arch=sm_80 conv1d.cu -o a.out
+./a.out
 ```
-Wait and open the corresponding slurm-[#]].out file.
+You should see an output similar to :
 
 ```
 C program time  : 26.8185 ms
 Naive CUDA Kernel Execution time(without data transfer time) = 0.439475 ms
 ```
 
-You can try with different MASK_WIDTH and DATA_SIZE then see how the gap between CPU and GPU changes. 
+# Programming Tasks 
+
+## Task 1 : 1D Stencil
+
+## Task 2 : Image processing kernels
 
 
 
