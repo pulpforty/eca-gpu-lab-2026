@@ -159,6 +159,14 @@ report no errors under `compute-sanitizer`. A kernel that reads or writes
 outside its arrays often gives the right answer on one run and a wrong one on
 the next, so passing once is not proof of correctness.
 
+<div align=center>
+<img src="./docs/ECA2021-Conv2D.png" width="500">
+</div>
+
+<div align=center>
+Fig 2: 2D convolution.
+</div>
+
 ## The pipeline
 
 | stage | operation | runs on | buffer |
@@ -289,6 +297,21 @@ Use the Linux `time` command for whole-program time.
 
 Submit your **code** (as a `zip` or `tar`) and your **report** (as a PDF)
 **separately** — do not put the PDF inside the archive.
+
+## What goes in the archive
+
+Exactly **three** source files — the only ones you modify:
+
+| file | what you changed in it |
+|---|---|
+| `image_processing_functions_gpu.cu` | the two GPU kernels |
+| `main.cu` | the three kernel launches, and the GPU timing |
+| `main.cpp` | the CPU timing you added for the speed-up table |
+
+Nothing else. Do not include the test images, build products (`*.app`,
+`*.o`), output images (`out-*.bmp`), or Slurm logs.
+
+## What goes in the report
 
 Your report must include:
 
