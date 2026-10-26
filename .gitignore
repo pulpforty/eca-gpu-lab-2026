@@ -1,0 +1,24 @@
+# build products
+*.o
+*.app
+a.out
+app
+*.out
+!*.run
+
+# slurm job output
+slurm-*
+slurm*.err
+slurm*.out
+*-[0-9][0-9][0-9][0-9][0-9][0-9].out
+*-[0-9][0-9][0-9][0-9][0-9][0-9].err
+
+# images produced by a run
+img-proc/test-images/out-*.bmp
+out-*.bmp
+
+# editor / OS
+.vscode/
+.DS_Store
+*~
+*.swp

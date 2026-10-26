@@ -1,0 +1,14 @@
+#!/usr/bin/bash
+#SBATCH --nodes=1
+#SBATCH --ntasks=1
+#SBATCH --partition=elec.gpu.q
+#SBATCH --gres=gpu:1
+#SBATCH --error=slurm-%j.err
+#SBATCH --output=slurm-%j.out
+#SBATCH --time=00:10:00
+
+module load cuda10.1
+rm -f gpu.app
+nvcc -O2 -o gpu.app main.cu image_processing_functions_gpu.cu image_processing_functions.cpp 
+(cd test-images; rm -f out-gpu-*bmp; 
+time ../gpu.app hs-2015-02-a-hires_jpg.bmp)
