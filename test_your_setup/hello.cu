@@ -1,7 +1,7 @@
 
 /* hello.cu - does my CUDA setup work?
  *
- *     nvcc -arch=sm_80 -o hello 00_hello.cu 
+ *     nvcc -arch=sm_75 -o hello hello.cu 
  *     ./hello
  *
  * Each of the 16 blocks prints its own number.

@@ -1,5 +1,5 @@
 cuda gpu.app: *.cu *.cpp
-	nvcc -O2 -o gpu.app main.cu image_processing_functions_gpu.cu image_processing_functions.cpp 
+	nvcc -O2 -arch=sm_75 -o gpu.app main.cu image_processing_functions_gpu.cu image_processing_functions.cpp 
 
 cpu cpu.app: *.cpp
 	g++ -O2 -o cpu.app main.cpp image_processing_functions.cpp 

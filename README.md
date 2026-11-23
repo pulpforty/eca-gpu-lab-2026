@@ -19,11 +19,15 @@ Once you login, check if you have access to the GPU
 ```
 sinfo 
 ```
-You should see at least one GPU listed, such as :
+You should see the course partition listed :
 ```
-PARTITION     AVAIL  TIMELIMIT  NODES  STATE NODELIST
-tue.gpu1.q       up 5-00:00:00      1   mix- tue-gpua001
+PARTITION          AVAIL  TIMELIMIT  NODES  STATE NODELIST
+edu-5SIA0.gpu.q       up      10:00      1   idle elec-gpua001
 ```
+`edu-5SIA0.gpu.q` is reserved for this course: 7 GPUs on one node, with a
+**10 minute maximum walltime** per job. Everything in this lab runs in well
+under a minute, so 10 minutes is ample — but it does mean you cannot hold a
+GPU open for an hour while you think. See the workflow below.
 
 Then proceed to clone this Lab repository on your HPC account :
 
@@ -39,24 +43,44 @@ With that, you have the HPC and GPU access successfully. Now, you can run an ini
 cd eca-gpu-lab-2026/test_your_setup
 ```
 
-Then, launch an interactive GPU job in this way :
-```
-srun --partition=tue.gpu.q --gpus=1 --mem-per-gpu=4G --time=01:00:00 --pty bash
-```
-This is an easier way to test out your CUDA kernels because outputs are instantly visible and once launched, you can keep iteratively testing your codes quickly without having to worry about your jobs getting stuck in pending state. 
+### How to work: compile on the login node, run in a batch job
 
-Load the required modules :
+**`nvcc` does not need a GPU.** It compiles device code ahead of time; a GPU
+is only needed when the program actually runs. So compile on the login node,
+where there is no queue and no walltime limit, and send only the run to the
+cluster. A compile error then costs you nothing but a few seconds.
+
+On the **login node**:
 
 ```
 source source_modules.sh
+nvcc -arch=sm_75 hello.cu -o ./hello
 ```
 
-Then we will compile and execute a trivial CUDA kernel :
+The GPUs on this partition are NVIDIA RTX 2080 Ti cards, which are compute
+capability 7.5 — so every `nvcc` command in this lab uses `-arch=sm_75`.
+Building for the wrong architecture does not merely run slowly, it fails at
+launch with `no kernel image is available for execution on the device`.
+
+Then run it as a batch job:
 
 ```
-nvcc -arch=sm_80 hello.cu -o ./hello
+sbatch --partition=edu-5SIA0.gpu.q --gpus=1 --mem=4G --time=00:05:00 \
+       --wrap="./hello"
+cat slurm-<jobid>.out
+```
+
+For a quick check you can also take a short interactive session, but note the
+**10 minute cap** — this is deliberate, so that nobody holds a GPU idle while
+150 of you are working:
+
+```
+srun --partition=edu-5SIA0.gpu.q --gpus=1 --mem=4G --time=00:10:00 --pty bash
 ./hello
 ```
+
+Jobs are balanced between users by Slurm's fairshare, so submitting fifty at
+once will not get you served any sooner.
 
 This program launches 16 blocks of 64 threads each, and the first thread of each block prints its block number. So, you will see 16 numbers as the output. 
 
@@ -137,16 +161,36 @@ The complete codes can be found in
 You can go through and run the codes using :
 
 ```
-srun --partition=tue.gpu.q --gpus=1 --mem-per-gpu=4G --time=01:00:00 --pty bash
-nvcc -arch=sm_80 conv1d.cu -o a.out
+srun --partition=edu-5SIA0.gpu.q --gpus=1 --mem=4G --time=00:10:00 --pty bash
+nvcc -arch=sm_75 conv1d.cu -o a.out
 ./a.out
 ```
 You should see an output similar to :
 
 ```
-C program time  : 26.8185 ms
-Naive CUDA Kernel Execution time(without data transfer time) = 0.439475 ms
+DATA_SIZE = 4194304, MASK_WIDTH = 5, BLOCK_SIZE = 128, averaged over 100 rounds
+
+C program time  : 23.3036 ms
+Naive CUDA Kernel Execution time(without data transfer time) = 0.0706589 ms
+Correctness     : PASS (max |diff| = 4.76837e-07)
+GPU Speed-up = 329.805
 ```
+
+Your exact numbers will differ a little; the shape is what matters.
+
+Two things worth noticing before you move on.
+
+**That speed-up is kernel time only**, as the line says — it excludes copying
+the data to the GPU and back. Those copies move about 34 MB and take roughly
+80 times longer than the kernel itself. Including them the speed-up is nearer
+4x than 330x. Keep that in mind when you reach the speed-up questions in
+Task 2; it is the same effect.
+
+**Try setting `DATA_SIZE` back to 1024** (the value this example used in
+previous years) and re-run. The speed-up collapses to below 1 — the GPU
+becomes *slower* than the CPU. At that size the whole problem is about 5000
+multiply-adds, less work than a single kernel launch costs to set up. A GPU
+only pays off once there is enough work to hide that overhead.
 
 
 # Programming Task : Image processing kernels
@@ -230,18 +274,51 @@ means some threads land outside the image, hence the bounds check.
 
 ## Build, run and verify
 
+**Build on the login node** — `nvcc` needs no GPU, and a compile error then
+costs you nothing:
+
 ```
 cd img-proc
-make cpu  && ./cpu.app test-images/skylab_nasa_big.bmp      # reference
-make cuda && ./gpu.app test-images/skylab_nasa_big.bmp      # yours
-
-python3 compare_bmp.py test-images/skylab_nasa_big.bmp
-compute-sanitizer ./gpu.app test-images/skylab_nasa_big.bmp
+source ../source_modules.sh
+make cpu     # CPU reference
+make cuda    # your GPU version
 ```
 
-Develop on `skylab_nasa_big.bmp`. Take your final measurements on
-`hs-2015-02-a-hires_jpg.bmp` (6000×1918), and check the 8-bit route with
-`Rocky-Mountains-Computer-Wallpaper-grey.bmp`.
+**Run.** The CPU reference needs no GPU. Your GPU version goes to the course
+queue as a batch job:
+
+```
+sbatch run_cpu_one.run      # CPU reference  -> out-<image>.bmp
+sbatch run_gpu_one.run      # your version   -> out-gpu-<image>.bmp
+squeue -u $USER             # watch them
+cat slurm-<jobid>.out       # timings land here
+```
+
+**Compare.** `compare_bmp.py` takes the **two output files**, not the input
+image:
+
+```
+cd test-images
+python3 ../compare_bmp.py out-hs-2015-02-a-hires_jpg.bmp \
+                          out-gpu-hs-2015-02-a-hires_jpg.bmp
+```
+
+**Check for out-of-bounds accesses.** This needs a GPU, so batch it:
+
+```
+sbatch --partition=edu-5SIA0.gpu.q --gpus=1 --mem=4G --time=00:05:00 \
+  --wrap="cd test-images && compute-sanitizer ../gpu.app skylab_nasa_big.bmp"
+```
+
+A note on paths: both binaries build their output filename by prefixing the
+argument, so run them from **inside** `test-images` with a bare filename.
+Running `./gpu.app test-images/foo.bmp` from `img-proc/` tries to write
+`out-gpu-test-images/foo.bmp` and fails. The supplied scripts already handle
+this.
+
+Develop on `skylab_nasa_big.bmp` (smallest, fastest). Take your final
+measurements on `hs-2015-02-a-hires_jpg.bmp` (6000×1918), and check the
+8-bit route with `Rocky-Mountains-Computer-Wallpaper-grey.bmp`.
 
 `compare_bmp.py` reports *how* the images differ, and the shape usually
 identifies the bug: a uniform colour means the kernel never ran, a wrong

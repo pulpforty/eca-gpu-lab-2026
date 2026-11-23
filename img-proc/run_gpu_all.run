@@ -1,14 +1,22 @@
 #!/usr/bin/bash
 #SBATCH --nodes=1
 #SBATCH --ntasks=1
-#SBATCH --partition=elec.gpu.q
-#SBATCH --gres=gpu:1
+#SBATCH --partition=edu-5SIA0.gpu.q
+#SBATCH --gpus=1
+#SBATCH --mem=4G
 #SBATCH --error=slurm-%j.err
 #SBATCH --output=slurm-%j.out
-#SBATCH --time=00:10:00
+#SBATCH --time=00:05:00
+#
+# Runs your GPU version on every test image.  Build FIRST on the login node:
+#     make cuda
 
-module load cuda10.1
-rm -f gpu.app
-nvcc -O2 -o gpu.app main.cu image_processing_functions_gpu.cu image_processing_functions.cpp 
-(cd test-images; rm -f out-gpu-*bmp; 
-time ../gpu.app *.bmp)
+if [ ! -x gpu.app ]; then
+  echo "gpu.app not found. Build it on the login node first:"
+  echo "    source ../source_modules.sh && make cuda"
+  exit 1
+fi
+
+cd test-images
+rm -f out-gpu-*.bmp
+time ../gpu.app *.bmp

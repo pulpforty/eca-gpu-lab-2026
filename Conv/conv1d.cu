@@ -9,16 +9,21 @@
 #include <chrono>// timer library
 
 //feel free to change these parameters when you do experiments
-#define DATA_SIZE 1024
+//
+// NOTE ON SIZE: this used to be 1024.  At that size the whole problem is
+// about 5000 multiply-adds - a few microseconds of CPU work - while a single
+// kernel launch costs 5-10 microseconds on its own.  The GPU could not win,
+// and the reported speed-up was below 1.  Break-even is around 4000 elements;
+// you need far more than that before the comparison says anything useful.
+// Try dropping this back to 1024 yourself and watch the speed-up collapse.
+#define DATA_SIZE (1 << 22)        // 4,194,304 - a multiple of BLOCK_SIZE
 #define MASK_WIDTH 5 // we assune the mask width should be odd value, can be 3 5 7 for instance
 #define BLOCK_SIZE 128
 
 
-#define TEST_ROUNDS 1000
+#define TEST_ROUNDS 100
 
 __constant__ float mask_const[MASK_WIDTH];
-
-
 
 
 void convolution_1D_host(float *in, float *m, float *out, int Mask_Width, int Width) {
@@ -32,13 +37,13 @@ void convolution_1D_host(float *in, float *m, float *out, int Mask_Width, int Wi
         }
         out[i] = Res;
     }
-}  
+}
 
 // Naive implementation
 __global__ void convolution_1D_basic_kernel(float *in, float *m, float *out, int Mask_Width, int Width) {
 
     int gindex = threadIdx.x + blockIdx.x * blockDim.x;  //gloabl index
-    
+
     int In_start_point = gindex - int(Mask_Width/2);//start index of input data
     float result = 0;
     for(int i = 0; i < Mask_Width ;i++){
@@ -48,8 +53,6 @@ __global__ void convolution_1D_basic_kernel(float *in, float *m, float *out, int
     }
     out[gindex] = result;
 }
-  
-
 
 
 void initial(float *in){
@@ -59,7 +62,6 @@ void initial(float *in){
         in[i] = LO + static_cast <float> (rand()) /( static_cast <float> (RAND_MAX/(HI-LO)));
     }
 }
-
 void initial_mask(float *mask){
     float LO = -1;
     float HI = 1;
@@ -68,77 +70,58 @@ void initial_mask(float *mask){
     }
 }
 
-void print_mask(float* mask){
-    std::cout<<"[";
-    for(int i =0; i < MASK_WIDTH; i++){
-        
-        std::cout<<mask[i]<<",";
-    }
-    std::cout<<"]"<<std::endl;
-}
 
-void printOut(float *out){
-    std::cout<<"[";
-    for(int i =0; i < DATA_SIZE; i++){
-        
-        std::cout<<out[i]<<",";
-    }
-    std::cout<<"]"<<std::endl;
-}
-
-
-void check_errors(float* h_out, float* d_out, int size){
-    float errors = 0;
-    for(int i =0;i < size;i++){
-        errors += abs(h_out[i] - d_out[i]);
-    }
-    float avg_err = errors/size;
-    //std::cout << "average errors = " << errors/size<<std::endl;
-    if(avg_err > 0.001){
-        std::cout << "average errors = " << avg_err<<std::endl;
-        std::cout << " error: Check your CUDA implementation! the result is not numerically correct compared to C program" << std::endl;
-    }
-}
+/* These are filled by run_C() and read by run_Naive_CUDA() so the GPU result
+ * can be checked against the CPU one.  The arrays are on the HEAP: at this
+ * size they are 16 MB each and would blow the 8 MB default stack. */
+static float *g_in = NULL, *g_mask = NULL, *g_ref = NULL;
+static float  g_cpu_ms = 0.0f;
 
 
 void run_C(){
 
+    g_in   = (float *) malloc(sizeof(float) * DATA_SIZE);
+    g_mask = (float *) malloc(sizeof(float) * MASK_WIDTH);
+    g_ref  = (float *) malloc(sizeof(float) * DATA_SIZE);
+    float *out = (float *) malloc(sizeof(float) * DATA_SIZE);
+    if (!g_in || !g_mask || !g_ref || !out) { printf("out of memory\n"); exit(1); }
 
-    float in[DATA_SIZE]; 
-    float mask[MASK_WIDTH]; 
-    float out[DATA_SIZE];
+    initial(g_in);
+    initial_mask(g_mask);      // NOT initial(): that writes DATA_SIZE floats
+                               // into a MASK_WIDTH array
 
-
-    //convolution_1D_host(float *in, float *m, float *out, int Mask_Width, int Width)
-
-    initial(in);
-    initial(mask);
     float total = 0;
+    double sink = 0;           // keeps the result live, see below
     for(int i=0; i<TEST_ROUNDS;i++){
 
         auto begin = std::chrono::high_resolution_clock::now();
-        convolution_1D_host(in,mask,out,MASK_WIDTH,DATA_SIZE);
+        convolution_1D_host(g_in,g_mask,out,MASK_WIDTH,DATA_SIZE);
         auto end = std::chrono::high_resolution_clock::now();
 
         std::chrono::duration<float, std::milli> fp_ms = end - begin;
 
         total += fp_ms.count();
+
+        // Without this the compiler can see that `out` is never read and
+        // delete the call entirely.  The old version measured nothing but
+        // the cost of reading the clock twice: ~2e-5 ms, which is why the
+        // GPU appeared ~370x slower than the CPU.
+        sink += out[i % DATA_SIZE];
     }
 
+    memcpy(g_ref, out, sizeof(float) * DATA_SIZE);
+    free(out);
 
-
-    std::cout << "C program time  : " << total/TEST_ROUNDS << " ms " << std::endl;
-
-
-
+    g_cpu_ms = total/TEST_ROUNDS;
+    std::cout << "C program time  : " << g_cpu_ms << " ms " << std::endl;
+    if (sink == 12345.6789) std::cout << "";   // never true; just keeps sink live
 }
 
-void run_Naive_CUDA(){
-    float in[DATA_SIZE]; 
-    float mask[MASK_WIDTH]; 
-    float out[DATA_SIZE];
 
-    float host_out[DATA_SIZE];
+void run_Naive_CUDA(){
+
+    float *out = (float *) malloc(sizeof(float) * DATA_SIZE);
+    if (!out) { printf("out of memory\n"); exit(1); }
 
     float *d_in, *d_out, *d_mask;
     int size = sizeof(float) * DATA_SIZE;
@@ -146,25 +129,21 @@ void run_Naive_CUDA(){
 
     cudaMalloc( (void **) &d_in, size);
     cudaMalloc( (void **) &d_out, size);
-    cudaMalloc( (void **) &d_mask, size_mask ); 
- 
-    // host data initialization
-    initial(in);
-    initial(mask);
-    //print_mask(mask);
-    // std::cout<<"Input = "<< std::endl;
-    // printOut(in);
+    cudaMalloc( (void **) &d_mask, size_mask );
 
-    // CUDA memory copy function, from host to device
-    cudaMemcpy(d_in, in, size, cudaMemcpyHostToDevice);
-    cudaMemcpy(d_mask, mask, size_mask, cudaMemcpyHostToDevice);
+    // same input and mask the CPU used, so the results are comparable
+    cudaMemcpy(d_in, g_in, size, cudaMemcpyHostToDevice);
+    cudaMemcpy(d_mask, g_mask, size_mask, cudaMemcpyHostToDevice);
 
     //create CUDA event to measure the execution time
     cudaEvent_t start, stop;
     cudaEventCreate(&start);
     cudaEventCreate(&stop);
 
-    // do compuation on device(GPU)
+    // warm-up: the first launch in a process pays for CUDA context creation,
+    // which is hundreds of milliseconds and has nothing to do with the kernel
+    convolution_1D_basic_kernel<<< (DATA_SIZE+BLOCK_SIZE-1)/BLOCK_SIZE,BLOCK_SIZE>>>(d_in,d_mask,d_out,MASK_WIDTH,DATA_SIZE);
+    cudaDeviceSynchronize();
 
     float total = 0;
 
@@ -174,11 +153,9 @@ void run_Naive_CUDA(){
         cudaEventRecord(start);
 
         convolution_1D_basic_kernel<<< (DATA_SIZE+BLOCK_SIZE-1)/BLOCK_SIZE,BLOCK_SIZE>>>(d_in,d_mask,d_out,MASK_WIDTH,DATA_SIZE);
-    
-        cudaDeviceSynchronize();
-    
+
         cudaEventRecord(stop);
-    
+
         cudaEventSynchronize(stop);
         float milliseconds = 0;
         cudaEventElapsedTime(&milliseconds, start, stop);
@@ -186,39 +163,49 @@ void run_Naive_CUDA(){
 
     }
 
-    
+    float gpu_ms = total/TEST_ROUNDS;
+    std::cout << "Naive CUDA Kernel Execution time(without data transfer time) = " << gpu_ms << " ms"<< std::endl;
 
-    std::cout << "Naive CUDA Kernel Execution time(without data transfer time) = " << total/TEST_ROUNDS  << " ms"<< std::endl;
-    
-    
     // Copy result back to host (CPU)
     cudaMemcpy(out, d_out, size, cudaMemcpyDeviceToHost);
-    //error check and report any possible GPU errors
 
+    //error check and report any possible GPU errors
     cudaError_t err = cudaGetLastError();
-    if (err != cudaSuccess)
-    {
-        std::cout<< " CUDA failed "<< std::endl;
-        std::cout << "Error: " << cudaGetErrorString(err) << std::endl;
+    if (err != cudaSuccess) {
+        printf("CUDA error: %s\n", cudaGetErrorString(err));
     }
 
+    // ---- correctness: the old version never checked this at all ----
+    int bad = 0; int first = -1; float worst = 0.0f;
+    for (int i = 0; i < DATA_SIZE; i++) {
+        float d = fabsf(out[i] - g_ref[i]);
+        if (d > worst) worst = d;
+        if (d > 1e-3f) { if (first < 0) first = i; bad++; }
+    }
+    if (bad == 0) {
+        std::cout << "Correctness     : PASS (max |diff| = " << worst << ")" << std::endl;
+    } else {
+        std::cout << "Correctness     : FAIL - " << bad << " of " << DATA_SIZE
+                  << " elements differ, first at i=" << first
+                  << " (cpu " << g_ref[first] << " vs gpu " << out[first] << ")" << std::endl;
+    }
 
-    convolution_1D_host(in, mask, host_out,  MASK_WIDTH,  DATA_SIZE);
+    if (gpu_ms > 0.0f)
+        std::cout << "GPU Speed-up = " << g_cpu_ms / gpu_ms << std::endl;
 
-    check_errors(host_out,out,DATA_SIZE);
-
-    cudaFree(d_out);
-    cudaFree(d_in);
-    cudaFree(d_mask);
-
+    cudaFree(d_in); cudaFree(d_out); cudaFree(d_mask);
+    cudaEventDestroy(start); cudaEventDestroy(stop);
+    free(out);
 }
 
 
 int main() {
+    std::cout << "DATA_SIZE = " << DATA_SIZE << ", MASK_WIDTH = " << MASK_WIDTH
+              << ", BLOCK_SIZE = " << BLOCK_SIZE
+              << ", averaged over " << TEST_ROUNDS << " rounds" << std::endl << std::endl;
     run_C();
     run_Naive_CUDA();
 
-
-
+    free(g_in); free(g_mask); free(g_ref);
     return 0;
 }
