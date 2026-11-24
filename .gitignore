@@ -5,9 +5,16 @@ a.out
 app
 *.out
 !*.run
+# compiled binaries that must never be committed - students build their own
+Conv/conv1d
+test_your_setup/hello
+img-proc/gpu.app
+img-proc/cpu.app
 
-# slurm job output
+# slurm job output (logs/ itself is kept, its contents are not)
 slurm-*
+logs/*
+!logs/.gitkeep
 slurm*.err
 slurm*.out
 *-[0-9][0-9][0-9][0-9][0-9][0-9].out

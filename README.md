@@ -62,12 +62,16 @@ capability 7.5 — so every `nvcc` command in this lab uses `-arch=sm_75`.
 Building for the wrong architecture does not merely run slowly, it fails at
 launch with `no kernel image is available for execution on the device`.
 
-Then run it as a batch job:
+Then run it as a batch job. The job loads the modules too — your program is
+linked against the GCC module's C++ runtime and needs it to *run*, not only
+to compile. Leave that out and you get
+`version 'GLIBCXX_3.4.32' not found`:
 
 ```
 sbatch --partition=edu-5SIA0.gpu.q --gpus=1 --mem=4G --time=00:05:00 \
-       --wrap="./hello"
-cat slurm-<jobid>.out
+       --output=logs/slurm-%j.out \
+       --wrap="source source_modules.sh && ./hello"
+cat logs/slurm-<jobid>.out
 ```
 
 For a quick check you can also take a short interactive session, but note the
@@ -307,7 +311,9 @@ python3 ../compare_bmp.py out-hs-2015-02-a-hires_jpg.bmp \
 
 ```
 sbatch --partition=edu-5SIA0.gpu.q --gpus=1 --mem=4G --time=00:05:00 \
-  --wrap="cd test-images && compute-sanitizer ../gpu.app skylab_nasa_big.bmp"
+  --output=logs/slurm-%j.out \
+  --wrap="source ../source_modules.sh && cd test-images && \
+          compute-sanitizer ../gpu.app skylab_nasa_big.bmp"
 ```
 
 A note on paths: both binaries build their output filename by prefixing the
