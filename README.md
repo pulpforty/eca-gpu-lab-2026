@@ -291,7 +291,7 @@ queue as a batch job:
 sbatch run_cpu_one.run      # CPU reference  -> out-<image>.bmp
 sbatch run_gpu_one.run      # your version   -> out-gpu-<image>.bmp
 squeue -u $USER             # watch them
-cat slurm-<jobid>.out       # timings land here
+cat logs/slurm-<jobid>.out       # output, and error (if any) is logged here
 ```
 
 **Compare.** `compare_bmp.py` takes the **two output files**, not the input
@@ -316,7 +316,7 @@ Running `./gpu.app test-images/foo.bmp` from `img-proc/` tries to write
 `out-gpu-test-images/foo.bmp` and fails. The supplied scripts already handle
 this.
 
-Develop on `skylab_nasa_big.bmp` (smallest, fastest). Take your final
+Test and debug on `skylab_nasa_big.bmp` (smallest, fastest). Take your final
 measurements on `hs-2015-02-a-hires_jpg.bmp` (6000×1918), and check the
 8-bit route with `Rocky-Mountains-Computer-Wallpaper-grey.bmp`.
 
