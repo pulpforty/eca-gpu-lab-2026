@@ -288,10 +288,10 @@ make cuda    # your GPU version
 queue as a batch job:
 
 ```
-sbatch run_cpu_one.run      # CPU reference  -> out-<image>.bmp
-sbatch run_gpu_one.run      # your version   -> out-gpu-<image>.bmp
-squeue -u $USER             # watch them
-cat logs/slurm-<jobid>.out       # output, and error (if any) is logged here
+sbatch run_cpu_one.run          # CPU reference  -> out-<image>.bmp
+sbatch run_gpu_one.run          # your version   -> out-gpu-<image>.bmp
+squeue -u $USER                 # watch them
+cat logs/slurm-<jobid>.out      # output, and error (if any) is logged here
 ```
 
 **Compare.** `compare_bmp.py` takes the **two output files**, not the input
