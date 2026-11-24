@@ -358,13 +358,8 @@ Use the Linux `time` command for whole-program time.
 3. These two numbers are very different. Account for the gap using your own
    measurements — where does the GPU version actually spend its time?
 4. If both your kernels became infinitely fast, what is the maximum speed-up
-   the whole program could reach? Derive it from your measured numbers. This
-   is **Amdahl's Law**: if a fraction *f* of the runtime is accelerated, the
-   overall speed-up can never exceed 1 / (1 − *f*).
-5. Given that ceiling, how much is left to gain from making your kernels
-   faster? What would you port to the GPU next, and what would the new
-   ceiling be?
-6. Compare the host↔device transfer time with the time spent computing on the
+   the whole program could reach? Derive it from your measured numbers. What law is this? (you may have learnt it in theory lectures)
+5. Compare the host↔device transfer time with the time spent computing on the
    device. What does that ratio tell you about when offloading to a GPU is
    worth it at all?
 
@@ -398,9 +393,8 @@ Your report must include:
 3. **How you verified correctness** — state whether `compare_bmp.py` passes
    and whether `compute-sanitizer` is clean.
 4. **Your answers to the questions above**, including the speed-up table.
-5. A short **defect log**: three bugs you hit, the symptom you saw, how you
-   worked out the cause, and the fix. A clear account of a bug you diagnosed
-   yourself shows more understanding than code that worked first time.
+5. A short **defect log**: the main bugs you faced, the symptom you saw, how you
+   worked out the cause, and the fix.
 
 Keep the report **short**. Do not paste large blocks of code into it.
 
