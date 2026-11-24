@@ -170,10 +170,10 @@ You should see an output similar to :
 ```
 DATA_SIZE = 4194304, MASK_WIDTH = 5, BLOCK_SIZE = 128, averaged over 100 rounds
 
-C program time  : 23.3036 ms
-Naive CUDA Kernel Execution time(without data transfer time) = 0.0706589 ms
+C program time  : 86.1379 ms
+Naive CUDA Kernel Execution time(without data transfer time) = 0.0706538 ms
 Correctness     : PASS (max |diff| = 4.76837e-07)
-GPU Speed-up = 329.805
+GPU Speed-up = 1219.15
 ```
 
 Your exact numbers will differ a little; the shape is what matters.
@@ -186,7 +186,7 @@ the data to the GPU and back. Those copies move about 34 MB and take roughly
 4x than 330x. Keep that in mind when you reach the speed-up questions in
 Task 2; it is the same effect.
 
-**Try setting `DATA_SIZE` back to 1024** (the value this example used in
+**Try setting `DATA_SIZE` back to 64** (the value this example used in
 previous years) and re-run. The speed-up collapses to below 1 — the GPU
 becomes *slower* than the CPU. At that size the whole problem is about 5000
 multiply-adds, less work than a single kernel launch costs to set up. A GPU
