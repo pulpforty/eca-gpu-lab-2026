@@ -215,11 +215,11 @@ Fig 2: 2D convolution.
 
 | stage | operation | runs on | buffer |
 |---|---|---|---|
-| 1 | read the BMP | CPU | `h_frame1` → `d_frame1` |
+| 1 | read the BMP | CPU (already complete) | `h_frame1` → `d_frame1` |
 | 2 | greyscale (24-bit input only) | **GPU — you write this** | `d_frame2` |
 | 3 | convolution (blur) | **GPU — you write this** | `d_frame3` → `h_frame3` |
-| 4 | sobel edge detection | CPU | `frame4` |
-| 5 | overlay edges on the image | CPU | `frame5` |
+| 4 | sobel edge detection | CPU (already complete) | `frame4` |
+| 5 | overlay edges on the image | CPU (already complete) | `frame5` |
 
 Stages 4 and 5 stay on the CPU, so there is no `d_frame4` or `d_frame5`;
 stage 3 is where the data comes back.
