@@ -56,7 +56,7 @@ On the **login node**:
 source source_modules.sh
 nvcc -arch=sm_75 hello.cu -o ./hello
 ```
-
+Make sure to not run "-o ./hello.cu" else you will replace the code with the executable.
 The GPUs on this partition are NVIDIA RTX 2080 Ti cards, which are compute
 capability 7.5 — so every `nvcc` command in this lab uses `-arch=sm_75`.
 Building for the wrong architecture does not merely run slowly, it fails at
@@ -70,7 +70,7 @@ to compile. Leave that out and you get
 ```
 sbatch --partition=edu-5SIA0.gpu.q --gpus=1 --mem=4G --time=00:05:00 \
        --output=logs/slurm-%j.out \
-       --wrap="source source_modules.sh && ./hello"
+       --wrap="source ./source_modules.sh && ./hello"
 cat logs/slurm-<jobid>.out
 ```
 
