@@ -4,7 +4,7 @@ GPU is one of the most popular platforms which are designed for speeding up appl
 
 ## Setup requirements
 
-We will use the university HPC cluster for the GPU assignment. You can login using your account number (e.g. 20177018) and corresponding password (Password is the one you use for your TU/e Email and TU/e VPN should be enabled). You would need to SSH into the server - "hpc.tue.nl". Windows users can use [MobaXterm](https://mobaxterm.mobatek.net/) for this, and create a session as shown :
+We will use the university HPC cluster for the GPU assignment. You can login using your account number, the one you use for your windows laptop login (e.g. 20177018) and corresponding password (Password is the one you use for your TU/e Email and TU/e VPN should be enabled). You would need to SSH into the server - "hpc.tue.nl". Windows users can use [MobaXterm](https://mobaxterm.mobatek.net/) for this, and create a session as shown :
 
 <div align=center>
 <img src="./docs/SSH.jpg" width="500">
