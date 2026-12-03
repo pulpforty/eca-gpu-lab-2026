@@ -242,17 +242,24 @@ supplied test images cover each.
 
 ## The files
 
-| file | what it is |
-|---|---|
-| `image_processing_functions.cpp` | the CPU reference. **This defines correctness.** |
-| `image_processing_functions_gpu.cu` | **you write the two kernels here** |
-| `main.cu` | GPU driver — **four TODOs** |
-| `compare_bmp.py` | compares your output against the CPU output |
+You modify **three files**. Everything else is given, already works, and
+should not be changed.
+
+| file | | what you do |
+|---|---|---|
+| `image_processing_functions_gpu.cu` | **you write** | implement the two kernels, `greyscale_gpu` and `convolution_gpu` |
+| `main.cu` | **you complete** | the GPU driver: add the three kernel launches and the GPU timing (four `TODO`s) |
+| `main.cpp` | **you add to** | the CPU driver: add timing around each stage, for the speed-up table |
+| `image_processing_functions.cpp` | given | the CPU reference. **This defines correctness.** Do not modify. |
+| `compare_bmp.py` | given | compares your GPU output against the CPU output. Ready to use. |
+| `Makefile`, `run_*.run` | given | build targets and batch job scripts. Ready to use. |
 
 `main.cu` compiles and runs as given, and produces an all-black image because
 the kernels are never launched. That is the starting point, not a bug.
 
 ## What you write
+
+### In `image_processing_functions_gpu.cu` — the two kernels
 
 **`greyscale_gpu`** averages each pixel's colour channels into one 8-bit grey
 value. It is *pointwise*: each output pixel depends only on the input pixel
@@ -274,9 +281,22 @@ matches the CPU bit for bit:
 - **Accumulate in a `double`.** The weights are doubles and can be negative.
 - **Clip to `[0, 255]`** before storing into a `uint8_t`.
 
-**The three launches** in `main.cu`: one thread per output pixel on a 2D
+### In `main.cu` — the launches and the GPU timing
+
+**The three launches** (`TODO 1`–`3`): one thread per output pixel on a 2D
 grid. Use ceiling division so the last column and row are covered — which
 means some threads land outside the image, hence the bounds check.
+
+**The GPU timing** (`TODO 4`): time each kernel with CUDA events — see
+*Measuring speed-up* below.
+
+### In `main.cpp` — the CPU timing
+
+`main.cpp` runs the whole pipeline on the CPU and currently prints no
+timings. Add a host timer (for example `std::chrono`) around each of the
+four stages — `greyscale`, `convolution`, `sobel` and `overlay` — so you can
+fill in the CPU column of the speed-up table. A host timer is correct here
+because CPU code runs synchronously. Do not change anything else in it.
 
 ## Build, run and verify
 
@@ -341,14 +361,15 @@ rule.
 
 ## Measuring speed-up
 
-Use **CUDA events** for kernel time, not the host clock: a launch is
+Use **CUDA events** for kernel time in `main.cu`, not the host clock: a launch is
 asynchronous, so a host timer measures how long it took to *ask* the GPU to
 do the work. `Conv/conv1d.cu` has a worked example. Two things that give
 wrong numbers: bracketing a `cudaMemcpy` together with the kernel, and timing
 the first launch, which pays for CUDA context creation. Warm up once untimed,
 then time the second launch.
 
-Use the Linux `time` command for whole-program time.
+For the CPU column, use the host timers you added to `main.cpp`. Use the
+Linux `time` command for whole-program time.
 
 | | CPU | GPU | speed-up |
 |---|---|---|---|

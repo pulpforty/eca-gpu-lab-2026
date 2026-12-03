@@ -29,9 +29,3 @@ out-*.bmp
 .DS_Store
 *~
 *.swp
-
-# --- stencil task held back for 2026 (two weeks was too tight for both) ---
-# To re-enable: restore stencil/ from _backup_stencil_task/, swap in
-# README_both_tasks.md as README.md, and delete these two lines.
-stencil/
-README_both_tasks.md

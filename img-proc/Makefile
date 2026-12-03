@@ -13,5 +13,5 @@ cpu-all:
 	sbatch run_cpu_all.run
 
 clean:
-	rm -f slurm* *.bmp *.app
+	rm -f logs/slurm-* *.app
 	rm -f test-images/out-*.bmp

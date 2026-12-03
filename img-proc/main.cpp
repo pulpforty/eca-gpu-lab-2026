@@ -34,6 +34,10 @@ int main(int argc, char ** argv)
 
     uint32_t bytes2, bytes3;
     uint8_t * frame2, * frame3;
+    /* TODO: time each of the four stages below - greyscale, convolution,
+     * sobel and overlay - with a host timer (e.g. std::chrono) and print
+     * the results. You need them for the CPU column of the speed-up table.
+     * Do not change anything else in this file. */
     if (bitsperpixel1 == 24) {
       xsize2 = xsize1;
       ysize2 = ysize1;
