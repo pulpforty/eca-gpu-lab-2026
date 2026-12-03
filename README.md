@@ -303,8 +303,7 @@ make cpu     # CPU reference
 make cuda    # your GPU version
 ```
 
-**Run.** The CPU reference needs no GPU. Your GPU version goes to the course
-queue as a batch job:
+**Run.** Both go to the course queue as batch jobs. The CPU reference doesn't request a GPU, but runs on the same node as your GPU version, so the two sets of timings are directly comparable:
 
 ```
 sbatch run_cpu_one.run          # CPU reference  -> out-<image>.bmp
@@ -325,6 +324,7 @@ python3 ../compare_bmp.py out-hs-2015-02-a-hires_jpg.bmp \
 **Check for out-of-bounds accesses.** This needs a GPU, so batch it:
 
 ```
+cd ../
 sbatch --partition=edu-5SIA0.gpu.q --gpus=1 --mem=4G --time=00:05:00 \
   --output=logs/slurm-%j.out \
   --wrap="source ../source_modules.sh && cd test-images && \
