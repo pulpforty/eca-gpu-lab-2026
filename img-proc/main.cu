@@ -103,24 +103,14 @@ int gpu_run(int argc, char ** argv)
       /* ---------------- TODO 1 : launch greyscale_gpu ----------------
        *
        * One thread per OUTPUT pixel. The output is xsize2 x ysize2, so you
-       * need a 2D grid that covers at least that many pixels.
-       *
-       *   dim3 block(bx, by);        // threads per block, bx*by <= 1024
-       *   dim3 grid(gx, gy);         // enough blocks to cover the image
+       * need a 2D grid of 2D blocks that covers every pixel.
        *
        * dim3 is a CUDA struct holding three unsigned ints (x, y, z), each
        * defaulting to 1. dim3 block(32, 8) means 32 threads across and 8
-       * down: 256 threads in one block, arranged as a 2D tile.
+       * down: 256 threads in one block, arranged as a 2D tile. A block may
+       * hold at most 1024 threads.
        *
-       * Use CEILING division for the grid, or the right-hand column and
-       * bottom row of the image never get a thread:
-       *     gx = (xsize2 + bx - 1) / bx;
-       *
-       * That also means some threads fall outside the image, which is why
-       * your kernel needs a bounds check.
-       *
-       * Then:  greyscale_gpu<<<grid, block>>>(d_frame1, xsize1, ysize1,
-       *                                       bitsperpixel1, d_frame2);
+       * Input: d_frame1 (the 24-bit image).   Output: d_frame2.
        */
 
       CUDA_CHECK_KERNEL();
@@ -137,12 +127,8 @@ int gpu_run(int argc, char ** argv)
 
       /* ---------------- TODO 2 : launch convolution_gpu ----------------
        *
-       * Note the INPUT here is d_frame2 (the greyscale image you just
-       * produced), not d_frame1. Filter is 3x3.
-       *
-       *   convolution_gpu<<<grid, block>>>(d_frame2, xsize2, ysize2,
-       *                                    bitsperpixel2, d_filter, 3, 3,
-       *                                    d_frame3);
+       * Input: d_frame2 (the greyscale image you just produced - not
+       * d_frame1).   Filter: d_filter, 3x3.   Output: d_frame3.
        */
 
       CUDA_CHECK_KERNEL();
@@ -164,12 +150,10 @@ int gpu_run(int argc, char ** argv)
 
       /* ---------------- TODO 3 : launch convolution_gpu ----------------
        *
-       * Same kernel as TODO 2, but the input is d_frame1 (the image is
-       * already greyscale, so there was no stage 2) and the filter is 5x5.
+       * Same kernel as TODO 2. This 8-bit image is already greyscale, so
+       * there was no stage 2.
        *
-       *   convolution_gpu<<<grid, block>>>(d_frame1, xsize1, ysize1,
-       *                                    bitsperpixel1, d_filter, 5, 5,
-       *                                    d_frame3);
+       * Input: d_frame1.   Filter: d_filter, 5x5.   Output: d_frame3.
        */
 
       CUDA_CHECK_KERNEL();

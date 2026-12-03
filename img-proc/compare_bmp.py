@@ -15,10 +15,9 @@ tells you which bug you have, and this script reports that shape:
     every pixel differs             -> kernel never ran (launch failed, or you
                                        forgot to uncomment the launch), or you
                                        forgot the device->host copy
-    only the outer N rows/columns   -> boundary handling.  The CPU substitutes
-                                       the CENTRE pixel when the filter hangs
-                                       over the edge; it does not zero-pad and
-                                       it does not clamp.  Re-read convolution()
+    only the outer N rows/columns   -> boundary handling.  Re-read what
+                                       convolution() in the CPU reference does
+                                       when the filter hangs over the edge
     errors in a regular grid        -> block-boundary bug: you are indexing with
                                        threadIdx where you need blockIdx*blockDim
     right/bottom edge strip only    -> missing bounds check; image size is not a
@@ -89,8 +88,8 @@ def classify(diffs, w, h, n=None, uniform_a=False, uniform_b=False):
         if all(x < border or x >= w - border or y < border or y >= h - border
                for x, y in zip(xs, ys)):
             notes.append(f"ALL errors lie within {border} pixel(s) of the image "
-                         f"edge -> boundary handling. The CPU reference uses the "
-                         f"CENTRE pixel when the filter overhangs, not zero-padding.")
+                         f"edge -> boundary handling. Re-read what convolution() "
+                         f"in the CPU reference does when the filter overhangs.")
             break
 
     # Right / bottom strip only -> missing bounds check

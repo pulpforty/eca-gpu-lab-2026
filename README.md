@@ -4,7 +4,7 @@ GPU is one of the most popular platforms which are designed for speeding up appl
 
 ## Setup requirements
 
-We will use the university HPC cluster for the GPU assignment. You can login using your account number, the one you use for your windows laptop login (e.g. 20177018) and corresponding password (Password is the one you use for your TU/e Email and TU/e VPN should be enabled). You would need to SSH into the server - "hpc.tue.nl". Windows users can use [MobaXterm](https://mobaxterm.mobatek.net/) for this, and create a session as shown :
+We will use the university HPC cluster for the GPU assignment. You can login using your account number (e.g. 20177018) and corresponding password (Password is the one you use for your TU/e Email and TU/e VPN should be enabled). You would need to SSH into the server - "hpc.tue.nl". Windows users can use [MobaXterm](https://mobaxterm.mobatek.net/) for this, and create a session as shown :
 
 <div align=center>
 <img src="./docs/SSH.jpg" width="500">
@@ -263,29 +263,22 @@ the kernels are never launched. That is the starting point, not a bug.
 
 **`greyscale_gpu`** averages each pixel's colour channels into one 8-bit grey
 value. It is *pointwise*: each output pixel depends only on the input pixel
-at the same position. Input and output have different strides:
-
-```
-input  byte b of pixel (x,y):   frame_in[(y * xsize_in + x) * bytes + b]
-output pixel (x,y):             frame_out[y * xsize_in + x]
-```
+at the same position. Note that the input and output images store a
+different number of bytes per pixel.
 
 **`convolution_gpu`** replaces each pixel with a weighted sum of its
-`fxsize × fysize` neighbourhood. Three details decide whether your output
-matches the CPU bit for bit:
+`fxsize × fysize` neighbourhood. It is a *neighbourhood* operation: every
+output pixel reads many input pixels.
 
-- **The border rule.** When the filter hangs off the edge of the image, this
-  lab does **not** zero-pad and does **not** clamp — it substitutes the
-  **centre pixel**. Read the `else` branch of `convolution()` in the CPU
-  reference and match it.
-- **Accumulate in a `double`.** The weights are doubles and can be negative.
-- **Clip to `[0, 255]`** before storing into a `uint8_t`.
+Both must match the CPU reference in `image_processing_functions.cpp`
+**byte for byte**. Read `greyscale()` and `convolution()` there carefully
+before you start — including what `convolution()` does at the edges of the
+image, which is not what you might guess.
 
 ### In `main.cu` — the launches and the GPU timing
 
-**The three launches** (`TODO 1`–`3`): one thread per output pixel on a 2D
-grid. Use ceiling division so the last column and row are covered — which
-means some threads land outside the image, hence the bounds check.
+**The three launches** (`TODO 1`–`3`): one thread per output pixel, on a 2D
+grid of 2D blocks. Every pixel must get a thread, whatever the image size.
 
 **The GPU timing** (`TODO 4`): time each kernel with CUDA events — see
 *Measuring speed-up* below.
