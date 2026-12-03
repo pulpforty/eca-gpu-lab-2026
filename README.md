@@ -354,7 +354,7 @@ asynchronous, so a host timer measures how long it took to *ask* the GPU to
 do the work. `Conv/conv1d.cu` has a worked example. Two things that give
 wrong numbers: bracketing a `cudaMemcpy` together with the kernel, and timing
 the first launch, which pays for CUDA context creation. Warm up once untimed,
-then time the second launch.
+then time the second launch. Take all measurements with run_cpu_one.run and run_gpu_one.run: both process hs-2015-02-a-hires_jpg.bmp, so your CPU and GPU numbers describe the same work. The _all scripts process all three images in one run, so their timings can't be compared image for image.
 
 For the CPU column, use the host timers you added to `main.cpp`. Use the
 Linux `time` command for whole-program time.
