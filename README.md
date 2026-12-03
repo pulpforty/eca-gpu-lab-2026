@@ -90,9 +90,9 @@ This program launches 16 blocks of 64 threads each, and the first thread of each
 
 However, if you keep re-executing the program multiple times (run "./hello"), you will see that the order of block numbers will change. This is a proof-of-concept of parallelism : Since all threads across all blocks are launched at the same time, the order in which their print message comes on the screen is not deterministic and keeps changing.
 
-## Study Matrix Multiplication cookbook
+## Study Matrix Multiplication cookbook 
 
-Before you start the programming tasks, you are strongly recommended to read our [matrix multiplication cookbook](https://ecatue.gitlab.io/gpu2018/pages/Cookbook/matrix_multiplication_cuda.html) and understand the introduced optimization techniques. The contents in the matrix multiplication cookbook will **possibly be treated in the final exam**. Note, you only need to read and understand the material but feel free to modify the codes and test out the techniques on different matrix sizes.
+This is not part of the lab assignment, but only for your understanding. Before you start the programming tasks, you are encouraged to read our [matrix multiplication cookbook](https://ecatue.gitlab.io/gpu2018/pages/Cookbook/matrix_multiplication_cuda.html) and understand the introduced optimization techniques. The contents in the matrix multiplication cookbook will **possibly be treated in the final exam**. Note, you only need to read and understand the material but feel free to modify the codes and test out the techniques on different matrix sizes.
 
 
 
@@ -197,7 +197,9 @@ multiply-adds, less work than a single kernel launch costs to set up. A GPU
 only pays off once there is enough work to hide that overhead.
 
 
-# Programming Task : Image processing kernels
+# Programming Assignment : Image processing kernels
+
+This is your lab assignment task.
 
 `img-proc/` contains an image-processing pipeline that runs entirely on the
 CPU. You will move two of its five stages onto the GPU.
@@ -242,7 +244,7 @@ supplied test images cover each.
 
 | file | what it is |
 |---|---|
-| `image_processing_functions.cpp` | the CPU reference. **This defines correct.** |
+| `image_processing_functions.cpp` | the CPU reference. **This defines correctness.** |
 | `image_processing_functions_gpu.cu` | **you write the two kernels here** |
 | `main.cu` | GPU driver — **four TODOs** |
 | `compare_bmp.py` | compares your output against the CPU output |
