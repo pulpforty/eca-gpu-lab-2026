@@ -1,7 +1,7 @@
 #!/usr/bin/bash
 #SBATCH --nodes=1
 #SBATCH --ntasks=1
-#SBATCH --partition=tue.default.q
+#SBATCH --partition=edu-5SIA0.gpu.q
 #SBATCH --mem=4G
 #SBATCH --output=logs/slurm-%j.out
 #SBATCH --time=00:10:00
