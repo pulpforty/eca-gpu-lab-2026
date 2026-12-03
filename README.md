@@ -346,11 +346,6 @@ identifies the bug: a uniform colour means the kernel never ran, a wrong
 right-hand strip means a missing bounds check, wrong borders mean the border
 rule.
 
-> If a small number of pixels differ by a little, try rebuilding with
-> `nvcc -fmad=false`. By default `nvcc` fuses a multiply and an add into a
-> single instruction that rounds once instead of twice — more accurate than
-> the CPU, not less. Explaining such a discrepancy is worth more in your
-> report than hiding it.
 
 ## Measuring speed-up
 
