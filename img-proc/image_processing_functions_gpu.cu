@@ -76,5 +76,46 @@ __global__ void convolution_gpu(uint8_t const * const frame_in,
                                 uint32_t const fysize,
                                 uint8_t * const frame_out)
 {
-    /* TODO: your code here */
+    uint32_t const x = blockIdx.x * blockDim.x + threadIdx.x;
+    uint32_t const y = blockIdx.y * blockDim.y + threadIdx.y;
+
+    if (x >= xsize_in || y >= ysize_in) {
+        return;
+    }
+
+    uint32_t const bytes_per_pixel = bitsperpixel_in / 8;
+    uint32_t const pixel_index = y * xsize_in + x;
+
+    for (uint32_t channel = 0; channel < bytes_per_pixel; channel++) {
+        double result = 0.0;
+
+        for (uint32_t ty = 0; ty < fysize; ty++) {
+            for (uint32_t tx = 0; tx < fxsize; tx++) {
+                uint32_t source_pixel = pixel_index;
+
+                if (x + tx >= fxsize / 2 &&
+                    x + tx - fxsize / 2 < xsize_in &&
+                    y + ty >= fysize / 2 &&
+                    y + ty - fysize / 2 < ysize_in) {
+                    source_pixel =
+                        (y + ty - fysize / 2) * xsize_in
+                        + x + tx - fxsize / 2;
+                }
+
+                result += f[ty * fxsize + tx]
+                    * frame_in[source_pixel * bytes_per_pixel + channel];
+            }
+        }
+
+        uint32_t const output_offset =
+            pixel_index * bytes_per_pixel + channel;
+
+        if (result < 0.0) {
+            frame_out[output_offset] = 0;
+        } else if (result > 255.0) {
+            frame_out[output_offset] = 255;
+        } else {
+            frame_out[output_offset] = static_cast<uint8_t>(result);
+        }
+    }
 }

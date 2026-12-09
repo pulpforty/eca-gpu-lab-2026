@@ -38,6 +38,7 @@
 #include <string.h>
 #include <stdint.h>
 #include <math.h>
+#include <chrono>
 
 /* Every CUDA call returns a status and almost nobody checks it. Wrap them.
  * A silent cudaMalloc failure turns into a wrong image 200 lines later. */
@@ -89,9 +90,31 @@ int gpu_run(int argc, char ** argv)
     uint8_t * d_frame1 = NULL, * d_frame2 = NULL, * d_frame3 = NULL;
     double  * d_filter = NULL;
 
+    // Host timers measure blocking transfers and CPU processing stages.
+    using Clock = std::chrono::steady_clock;
+    Clock::time_point stage_start;
+
+    double h2d_ms = 0.0;
+    double d2h_ms = 0.0;
+    double sobel_ms = 0.0;
+    double overlay_ms = 0.0;
+
+    // CUDA events measure each kernel after one untimed warm-up.
+    cudaEvent_t kernel_start, kernel_stop;
+    CUDA_CHECK(cudaEventCreate(&kernel_start));
+    CUDA_CHECK(cudaEventCreate(&kernel_stop));
+
+    float greyscale_ms = 0.0f;
+    float convolution_ms = 0.0f;
+
     /* ---- copy the image to the device ---- */
     CUDA_CHECK(cudaMalloc((void **) &d_frame1, bytes1));
+
+    stage_start = Clock::now();
     CUDA_CHECK(cudaMemcpy(d_frame1, h_frame1, bytes1, cudaMemcpyHostToDevice));
+    h2d_ms += std::chrono::duration<double, std::milli>(
+        Clock::now() - stage_start
+    ).count();
 
     if (bitsperpixel1 == 24) {
       /* ================= the 24-bit route ================= */
@@ -113,12 +136,13 @@ int gpu_run(int argc, char ** argv)
        * Input: d_frame1 (the 24-bit image).   Output: d_frame2.
        */
 
-            dim3 block(32, 8);
+      dim3 block(32, 8);
       dim3 grid(
           (xsize2 + block.x - 1) / block.x,
           (ysize2 + block.y - 1) / block.y
       );
 
+      // Warm up greyscale before measuring it.
       greyscale_gpu<<<grid, block>>>(
           d_frame1,
           xsize1,
@@ -128,6 +152,22 @@ int gpu_run(int argc, char ** argv)
       );
       CUDA_CHECK_KERNEL();
 
+      CUDA_CHECK(cudaEventRecord(kernel_start));
+
+      greyscale_gpu<<<grid, block>>>(
+          d_frame1,
+          xsize1,
+          ysize1,
+          bitsperpixel1,
+          d_frame2
+      );
+
+      CUDA_CHECK(cudaEventRecord(kernel_stop));
+      CUDA_CHECK_KERNEL();
+      CUDA_CHECK(cudaEventElapsedTime(
+          &greyscale_ms, kernel_start, kernel_stop
+      ));
+
       xsize3 = xsize2;  ysize3 = ysize2;  bitsperpixel3 = bitsperpixel2;
       bytes3 = xsize3 * ysize3 * (bitsperpixel3 / 8);
       h_frame3 = (uint8_t *) malloc(bytes3);
@@ -135,8 +175,15 @@ int gpu_run(int argc, char ** argv)
       CUDA_CHECK(cudaMemset(d_frame3, 0, bytes3));
 
       CUDA_CHECK(cudaMalloc((void **) &d_filter, 3 * 3 * sizeof(double)));
+
+      // Include the filter upload in the host-to-device transfer total.
+      CUDA_CHECK(cudaDeviceSynchronize());
+      stage_start = Clock::now();
       CUDA_CHECK(cudaMemcpy(d_filter, conv_avgxy3, 3 * 3 * sizeof(double),
                             cudaMemcpyHostToDevice));
+      h2d_ms += std::chrono::duration<double, std::milli>(
+          Clock::now() - stage_start
+      ).count();
 
       /* ---------------- TODO 2 : launch convolution_gpu ----------------
        *
@@ -144,9 +191,44 @@ int gpu_run(int argc, char ** argv)
        * d_frame1).   Filter: d_filter, 3x3.   Output: d_frame3.
        */
 
+      // Warm up the 3x3 convolution before measuring it.
+      convolution_gpu<<<grid, block>>>(
+          d_frame2,
+          xsize2,
+          ysize2,
+          bitsperpixel2,
+          d_filter,
+          3,
+          3,
+          d_frame3
+      );
       CUDA_CHECK_KERNEL();
 
+      CUDA_CHECK(cudaEventRecord(kernel_start));
+
+      convolution_gpu<<<grid, block>>>(
+          d_frame2,
+          xsize2,
+          ysize2,
+          bitsperpixel2,
+          d_filter,
+          3,
+          3,
+          d_frame3
+      );
+
+      CUDA_CHECK(cudaEventRecord(kernel_stop));
+      CUDA_CHECK_KERNEL();
+      CUDA_CHECK(cudaEventElapsedTime(
+          &convolution_ms, kernel_start, kernel_stop
+      ));
+
+      stage_start = Clock::now();
       CUDA_CHECK(cudaMemcpy(h_frame3, d_frame3, bytes3, cudaMemcpyDeviceToHost));
+      d2h_ms = std::chrono::duration<double, std::milli>(
+          Clock::now() - stage_start
+      ).count();
+
       threshold = 128;
 
     } else {
@@ -158,8 +240,15 @@ int gpu_run(int argc, char ** argv)
       CUDA_CHECK(cudaMemset(d_frame3, 0, bytes3));
 
       CUDA_CHECK(cudaMalloc((void **) &d_filter, 5 * 5 * sizeof(double)));
+
+      // Include the filter upload in the host-to-device transfer total.
+      CUDA_CHECK(cudaDeviceSynchronize());
+      stage_start = Clock::now();
       CUDA_CHECK(cudaMemcpy(d_filter, conv_gaussianblur5, 5 * 5 * sizeof(double),
                             cudaMemcpyHostToDevice));
+      h2d_ms += std::chrono::duration<double, std::milli>(
+          Clock::now() - stage_start
+      ).count();
 
       /* ---------------- TODO 3 : launch convolution_gpu ----------------
        *
@@ -169,9 +258,50 @@ int gpu_run(int argc, char ** argv)
        * Input: d_frame1.   Filter: d_filter, 5x5.   Output: d_frame3.
        */
 
+      dim3 block(32, 8);
+      dim3 grid(
+          (xsize3 + block.x - 1) / block.x,
+          (ysize3 + block.y - 1) / block.y
+      );
+
+      // Warm up the 5x5 convolution before measuring it.
+      convolution_gpu<<<grid, block>>>(
+          d_frame1,
+          xsize1,
+          ysize1,
+          bitsperpixel1,
+          d_filter,
+          5,
+          5,
+          d_frame3
+      );
       CUDA_CHECK_KERNEL();
 
+      CUDA_CHECK(cudaEventRecord(kernel_start));
+
+      convolution_gpu<<<grid, block>>>(
+          d_frame1,
+          xsize1,
+          ysize1,
+          bitsperpixel1,
+          d_filter,
+          5,
+          5,
+          d_frame3
+      );
+
+      CUDA_CHECK(cudaEventRecord(kernel_stop));
+      CUDA_CHECK_KERNEL();
+      CUDA_CHECK(cudaEventElapsedTime(
+          &convolution_ms, kernel_start, kernel_stop
+      ));
+
+      stage_start = Clock::now();
       CUDA_CHECK(cudaMemcpy(h_frame3, d_frame3, bytes3, cudaMemcpyDeviceToHost));
+      d2h_ms = std::chrono::duration<double, std::milli>(
+          Clock::now() - stage_start
+      ).count();
+
       threshold = 10;
     }
 
@@ -197,14 +327,24 @@ int gpu_run(int argc, char ** argv)
     xsize4 = xsize3;  ysize4 = ysize3;  bitsperpixel4 = bitsperpixel3;
     uint32_t const bytes4 = xsize4 * ysize4 * (bitsperpixel4 / 8);
     uint8_t * const frame4 = (uint8_t *) malloc(bytes4);
+
+    stage_start = Clock::now();
     sobel(h_frame3, xsize3, ysize3, bitsperpixel3, threshold, frame4);
+    sobel_ms = std::chrono::duration<double, std::milli>(
+        Clock::now() - stage_start
+    ).count();
 
     /* ---- stage 5 : overlay, on the CPU ---- */
     xsize5 = xsize4;  ysize5 = ysize4;  bitsperpixel5 = bitsperpixel4;
     uint32_t const bytes5 = xsize5 * ysize5 * (bitsperpixel5 / 8);
     uint8_t * const frame5 = (uint8_t *) malloc(bytes5);
+
+    stage_start = Clock::now();
     overlay(h_frame3, xsize3, ysize3, bitsperpixel3,
             frame4, xsize4, ysize4, bitsperpixel4, 0, 0, 0.3, frame5);
+    overlay_ms = std::chrono::duration<double, std::milli>(
+        Clock::now() - stage_start
+    ).count();
 
     /* ---- write the result ---- */
     char outfile[200];
@@ -213,6 +353,18 @@ int gpu_run(int argc, char ** argv)
     strcpy(&outfile[strlen(prefix)], argv[f]);
     outfile[strlen(argv[f]) + strlen(prefix)] = '\0';
     (void) writeBMP(outfile, frame5, xsize5, ysize5, bitsperpixel5);
+
+    // Report per-image timings in milliseconds.
+    printf("GPU greyscale kernel:   %.6f ms\n", greyscale_ms);
+    printf("GPU convolution kernel: %.6f ms\n", convolution_ms);
+    printf("GPU H2D transfers:      %.6f ms\n", h2d_ms);
+    printf("GPU D2H transfer:       %.6f ms\n", d2h_ms);
+    printf("GPU transfers total:    %.6f ms\n", h2d_ms + d2h_ms);
+    printf("GPU-version CPU sobel:  %.6f ms\n", sobel_ms);
+    printf("GPU-version CPU overlay: %.6f ms\n", overlay_ms);
+
+    CUDA_CHECK(cudaEventDestroy(kernel_start));
+    CUDA_CHECK(cudaEventDestroy(kernel_stop));
 
     /* ---- release everything ---- */
     free(h_frame1);
