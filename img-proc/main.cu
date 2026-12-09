@@ -113,6 +113,19 @@ int gpu_run(int argc, char ** argv)
        * Input: d_frame1 (the 24-bit image).   Output: d_frame2.
        */
 
+            dim3 block(32, 8);
+      dim3 grid(
+          (xsize2 + block.x - 1) / block.x,
+          (ysize2 + block.y - 1) / block.y
+      );
+
+      greyscale_gpu<<<grid, block>>>(
+          d_frame1,
+          xsize1,
+          ysize1,
+          bitsperpixel1,
+          d_frame2
+      );
       CUDA_CHECK_KERNEL();
 
       xsize3 = xsize2;  ysize3 = ysize2;  bitsperpixel3 = bitsperpixel2;

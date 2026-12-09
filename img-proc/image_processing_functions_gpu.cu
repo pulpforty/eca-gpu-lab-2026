@@ -30,7 +30,23 @@ __global__ void greyscale_gpu(uint8_t const * const frame_in,
                               uint32_t const bitsperpixel_in,
                               uint8_t * const frame_out)
 {
-    /* TODO: your code here */
+    uint32_t const x = blockIdx.x * blockDim.x + threadIdx.x;
+    uint32_t const y = blockIdx.y * blockDim.y + threadIdx.y;
+
+    if (x >= xsize_in || y >= ysize_in) {
+        return;
+    }
+
+    uint32_t const bytes_per_pixel = bitsperpixel_in / 8;
+    uint32_t const pixel_index = y * xsize_in + x;
+    uint32_t const input_offset = pixel_index * bytes_per_pixel;
+
+    uint32_t sum = 0;
+    for (uint32_t channel = 0; channel < bytes_per_pixel; channel++) {
+        sum += frame_in[input_offset + channel];
+    }
+
+    frame_out[pixel_index] = sum / bytes_per_pixel; /* TODO: your code here */
 }
 
 
